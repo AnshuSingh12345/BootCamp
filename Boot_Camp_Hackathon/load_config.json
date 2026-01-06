@@ -1,0 +1,133 @@
+{
+  "dim_lab_sample_type": {
+    "description": "Load DIM_SAMPLE_TYPE using RSE tables",
+    "sources": {
+      "sample_sorted": {
+        "type": "iceberg", 
+        "table": "nacore_src_catalog.${customer}_src.sample_sorted",
+        "sql": "SELECT DISTINCT customer_id,sample_type_code,sample_type_name FROM nacore_src_catalog.${customer}_src.sample_sorted" 
+      },
+      "sample_scanned_on_preanalyzer": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.sample_scanned_on_preanalyzer",
+        "sql": "SELECT DISTINCT customer_id,sample_type_code,sample_type_name FROM nacore_src_catalog.${customer}_src.sample_scanned_on_preanalyzer"
+      }
+    },
+    "transformations": [
+      {
+        "name": "build_dim_lab_sample_type",
+        "type": "sql",
+        "sql": "SELECT * FROM (SELECT customer_id,sample_type_code,sample_type_name FROM sample_sorted UNION SELECT customer_id,sample_type_code,sample_type_name FROM sample_scanned_on_preanalyzer) A",
+        "output": "lab_sample_type_view",
+        "options": {
+          "cache": false
+        }
+      }
+    ],
+    "load": {
+      "type": "iceberg",
+      "table": "nacore_tgt_catalog.${customer}_dw.dim_sample_type",
+      "mode": "scd0",
+      "options": {
+        "merge_keys": ["sample_type_code"]
+      }
+    }
+  },
+    "dim_lab_sender": {
+    "description": "Load DIM_SENDER using RSE tables",
+    "sources": {
+      "order_registered": {
+        "type": "iceberg", 
+        "table": "nacore_src_catalog.${customer}_src.order_registered",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.order_registered" 
+      },
+      "sample_collected": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.sample_collected",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.sample_collected"
+      },
+      "sample_accessioned": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.sample_accessioned",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.sample_accessioned"
+      },
+      "test_ordered": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.test_ordered",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.test_ordered"
+      },
+      "sample_scanned_on_preanalyzer": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.sample_scanned_on_preanalyzer",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.sample_scanned_on_preanalyzer"
+      },
+      "sample_scanned_on_analyzer": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.sample_scanned_on_analyzer",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.sample_scanned_on_analyzer"
+      },
+      "test_resulted": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.test_resulted",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.test_resulted"
+      },
+      "test_clinically_validated": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.test_clinically_validated",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.test_clinically_validated"
+      },
+      "test_technically_validated": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.test_technically_validated",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.test_technically_validated"
+      },
+      "test_result_sent_to_lis": { 
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.test_result_sent_to_lis",
+        "sql": "SELECT DISTINCT customer_id,sender_code,sender_name FROM nacore_src_catalog.${customer}_src.test_result_sent_to_lis"
+      }
+    },
+    "transformations": [
+	  {
+        "name": "build_dim_lab_sender",
+        "type": "sql",
+        "sql": "SELECT * FROM (SELECT customer_id,sender_code,sender_name FROM order_registered UNION SELECT customer_id,sender_code,sender_name FROM sample_collected UNION SELECT customer_id,sender_code,sender_name FROM sample_accessioned UNION SELECT customer_id,sender_code,sender_name FROM test_ordered UNION SELECT customer_id,sender_code,sender_name FROM sample_scanned_on_preanalyzer UNION SELECT customer_id,sender_code,sender_name FROM sample_scanned_on_analyzer UNION SELECT customer_id,sender_code,sender_name FROM test_resulted UNION SELECT customer_id,sender_code,sender_name FROM test_clinically_validated UNION SELECT customer_id,sender_code,sender_name FROM test_technically_validated UNION SELECT customer_id,sender_code,sender_name FROM test_result_sent_to_lis) A",
+        "output": "lab_sample_type_view",
+        "options": {
+          "cache": false
+        }
+      }
+    ],
+    "load": {
+      "type": "iceberg",
+      "table": "nacore_tgt_catalog.${customer}_dw.dim_sender",
+      "mode": "scd0",
+      "options": {
+        "merge_keys": ["sender_code"]
+      }
+    }
+  },
+  "fact_event_1100": {
+    "description": "Read iceberg table, for order",
+    "sources": {
+      "igw_orderregistered": {
+        "type": "iceberg",
+        "table": "nacore_src_catalog.${customer}_src.igw_orderregistered",
+        "sql": "SELECT * FROM nacore_src_catalog.${customer}_src.igw_orderregistered WHERE data_eventcode = 'O0001'"
+      }
+    },
+    "transformations": [
+      {
+        "name": "order_registered",
+        "type": "sql",
+        "sql": "SELECT accountnumber AS customer_id, labidentifier as lab_id, data_ordernumber AS ordernumber,BIGINT(data_orderref) AS orderref,1100 AS event_id,TIMESTAMP(data_eventtimestamp) AS eventtimestamp,TIMESTAMP(data_eventtimestamputc) AS eventtimestamputc,BOOLEAN(data_orderisurgent) AS orderisurgent,data_orderpriority AS orderpriority,BIGINT(data_eventinternalid) AS eventinternalid,data_originatingorganisationcode AS originatingorganisationcode,data_actortype AS actortype,data_actorsubtype AS actorsubtype FROM igw_orderregistered WHERE data_eventcode = 'O0001'",
+        "output": "order_registered"
+      }
+    ],
+    "load": {
+      "type": "iceberg",
+      "table": "nacore_tgt_catalog.${customer}_dw.wflw_event_1100",
+      "mode": "append"
+    }
+  }
+}
